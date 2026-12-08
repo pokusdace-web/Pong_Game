@@ -20,7 +20,9 @@ except pygame.error:
 # Window settings
 SCREEN_WIDTH = 800
 SCREEN_HEIGHT = 500
-screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
+
+screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.RESIZABLE)
+game_surface = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT))
 pygame.display.set_caption("Pong Game")
 
 # Colours
@@ -180,7 +182,7 @@ def set_difficulty(level):
 
     elif level == "hard":
         COMPUTER_SPEED = 10
-        AI_REACTION_DELAY = 130
+        AI_REACTION_DELAY = 140
         AI_MISS_RANGE = 15
 
 
@@ -220,7 +222,7 @@ def draw_button(button, label, mouse_position):
     )
 
     pygame.draw.rect(
-        screen,
+        game_surface,
         button_colour,
         button,
         border_radius=10
@@ -228,10 +230,32 @@ def draw_button(button, label, mouse_position):
 
     button_text = button_font.render(label, True, WHITE)
 
-    screen.blit(
+    game_surface.blit(
         button_text,
         button_text.get_rect(center=button.center)
     )
+
+
+# Convert mouse coordinates from the window to the game area
+def get_game_position(position):
+
+    window_width, window_height = screen.get_size()
+
+    scale_factor = min(
+        window_width / SCREEN_WIDTH,
+        window_height / SCREEN_HEIGHT
+    )
+
+    scaled_width = SCREEN_WIDTH * scale_factor
+    scaled_height = SCREEN_HEIGHT * scale_factor
+
+    offset_x = (window_width - scaled_width) / 2
+    offset_y = (window_height - scaled_height) / 2
+
+    game_x = (position[0] - offset_x) / scale_factor
+    game_y = (position[1] - offset_y) / scale_factor
+
+    return (game_x, game_y)
 
 
 # Main game loop
@@ -239,13 +263,17 @@ running = True
 
 while running:
 
-    mouse_position = pygame.mouse.get_pos()
+    mouse_position = get_game_position(pygame.mouse.get_pos())
 
     # Handle events
     for event in pygame.event.get():
 
         if event.type == pygame.QUIT:
             running = False
+
+        # Update the window when it is resized
+        if event.type == pygame.VIDEORESIZE:
+            screen = pygame.display.set_mode(event.size, pygame.RESIZABLE)
 
         # Handle keyboard actions
         if event.type == pygame.KEYDOWN:
@@ -276,84 +304,86 @@ while running:
         # Handle mouse clicks
         if event.type == pygame.MOUSEBUTTONDOWN:
 
+            click_position = get_game_position(event.pos)
+
             # Main menu
             if game_state == "menu":
 
-                if start_button.collidepoint(event.pos):
+                if start_button.collidepoint(click_position):
                     game_state = "mode_select"
 
-                elif quit_button.collidepoint(event.pos):
+                elif quit_button.collidepoint(click_position):
                     running = False
 
             # Game mode selection
             elif game_state == "mode_select":
 
-                if two_player_button.collidepoint(event.pos):
+                if two_player_button.collidepoint(click_position):
                     game_mode = "two_player"
                     reset_game()
                     game_state = "playing"
 
-                elif single_player_button.collidepoint(event.pos):
+                elif single_player_button.collidepoint(click_position):
                     game_mode = "single_player"
                     game_state = "difficulty_select"
 
-                elif mode_back_button.collidepoint(event.pos):
+                elif mode_back_button.collidepoint(click_position):
                     game_state = "menu"
 
             # Difficulty selection
             elif game_state == "difficulty_select":
 
-                if easy_button.collidepoint(event.pos):
+                if easy_button.collidepoint(click_position):
                     set_difficulty("easy")
                     reset_game()
                     game_state = "playing"
 
-                elif medium_button.collidepoint(event.pos):
+                elif medium_button.collidepoint(click_position):
                     set_difficulty("medium")
                     reset_game()
                     game_state = "playing"
 
-                elif hard_button.collidepoint(event.pos):
+                elif hard_button.collidepoint(click_position):
                     set_difficulty("hard")
                     reset_game()
                     game_state = "playing"
 
-                elif difficulty_back_button.collidepoint(event.pos):
+                elif difficulty_back_button.collidepoint(click_position):
                     game_state = "mode_select"
 
             # Pause menu
             elif game_state == "playing" and paused:
 
-                if resume_button.collidepoint(event.pos):
+                if resume_button.collidepoint(click_position):
                     paused = False
 
-                elif main_menu_button.collidepoint(event.pos):
+                elif main_menu_button.collidepoint(click_position):
                     reset_game()
                     game_state = "menu"
 
-                elif pause_quit_button.collidepoint(event.pos):
+                elif pause_quit_button.collidepoint(click_position):
                     running = False
 
             # Game-over menu
             elif game_state == "playing" and game_over:
 
-                if play_again_button.collidepoint(event.pos):
+                if play_again_button.collidepoint(click_position):
                     reset_game()
 
-                elif game_over_menu_button.collidepoint(event.pos):
+                elif game_over_menu_button.collidepoint(click_position):
                     reset_game()
                     game_state = "menu"
 
-                elif game_over_quit_button.collidepoint(event.pos):
+                elif game_over_quit_button.collidepoint(click_position):
                     running = False
 
     # MAIN MENU SCREEN
     if game_state == "menu":
 
-        screen.fill(BLACK)
+        game_surface.fill(BLACK)
 
         title_text = title_font.render("PONG", True, WHITE)
-        screen.blit(title_text, title_text.get_rect(center=(400, 120)))
+        game_surface.blit(title_text, title_text.get_rect(center=(400, 120)))
 
         draw_button(start_button, "START GAME", mouse_position)
         draw_button(quit_button, "QUIT GAME", mouse_position)
@@ -361,13 +391,13 @@ while running:
     # GAME MODE SELECTION SCREEN
     elif game_state == "mode_select":
 
-        screen.fill(BLACK)
+        game_surface.fill(BLACK)
 
         title_text = button_font.render(
             "CHOOSE YOUR GAME MODE", True, WHITE
         )
 
-        screen.blit(title_text, title_text.get_rect(center=(400, 120)))
+        game_surface.blit(title_text, title_text.get_rect(center=(400, 120)))
 
         draw_button(two_player_button, "TWO PLAYER", mouse_position)
         draw_button(single_player_button, "SINGLE PLAYER", mouse_position)
@@ -376,13 +406,13 @@ while running:
     # DIFFICULTY SELECTION SCREEN
     elif game_state == "difficulty_select":
 
-        screen.fill(BLACK)
+        game_surface.fill(BLACK)
 
         title_text = button_font.render(
             "CHOOSE YOUR DIFFICULTY", True, WHITE
         )
 
-        screen.blit(title_text, title_text.get_rect(center=(400, 110)))
+        game_surface.blit(title_text, title_text.get_rect(center=(400, 110)))
 
         draw_button(easy_button, "EASY", mouse_position)
         draw_button(medium_button, "MEDIUM", mouse_position)
@@ -428,6 +458,15 @@ while running:
 
                     computer_target_y = ball.centery + random_offset
 
+                    # Keep the target inside the playable area
+                    computer_target_y = max(
+                        PADDLE_HEIGHT // 2,
+                        min(
+                            computer_target_y,
+                            SCREEN_HEIGHT - PADDLE_HEIGHT // 2
+                        )
+                    )
+
                     last_ai_update = current_time
 
                 # Move the computer paddle towards its target
@@ -435,10 +474,16 @@ while running:
                     computer_target_y - PADDLE_HEIGHT // 2
                 )
 
-                if player2.y < target_paddle_y:
+                movement = target_paddle_y - player2.y
+
+                # Stop exactly at the target instead of overshooting
+                if abs(movement) <= COMPUTER_SPEED:
+                    player2.y = target_paddle_y
+
+                elif movement > 0:
                     player2.y += COMPUTER_SPEED
 
-                elif player2.y > target_paddle_y:
+                else:
                     player2.y -= COMPUTER_SPEED
 
             # Keep paddles inside the screen
@@ -527,13 +572,13 @@ while running:
                 play_sound(victory_sound)
 
         # Draw the game
-        screen.fill(BLACK)
+        game_surface.fill(BLACK)
 
-        pygame.draw.line(screen, WHITE, (400, 0), (400, 500), 2)
+        pygame.draw.line(game_surface, WHITE, (400, 0), (400, 500), 2)
 
-        pygame.draw.rect(screen, WHITE, player1)
-        pygame.draw.rect(screen, WHITE, player2)
-        pygame.draw.ellipse(screen, WHITE, ball)
+        pygame.draw.rect(game_surface, WHITE, player1)
+        pygame.draw.rect(game_surface, WHITE, player2)
+        pygame.draw.ellipse(game_surface, WHITE, ball)
 
         # Draw scores
         player1_text = score_font.render(
@@ -544,8 +589,8 @@ while running:
             str(player2_score), True, WHITE
         )
 
-        screen.blit(player1_text, (300, 20))
-        screen.blit(player2_text, (470, 20))
+        game_surface.blit(player1_text, (300, 20))
+        game_surface.blit(player2_text, (470, 20))
 
         # Show game mode and difficulty
         if game_mode == "single_player":
@@ -555,7 +600,7 @@ while running:
 
         mode_text = message_font.render(mode_label, True, BLUE)
 
-        screen.blit(
+        game_surface.blit(
             mode_text,
             mode_text.get_rect(center=(400, 480))
         )
@@ -569,7 +614,7 @@ while running:
             sound_label, True, WHITE
         )
 
-        screen.blit(sound_text, (650, 20))
+        game_surface.blit(sound_text, (650, 20))
 
         # Pause menu overlay
         if paused:
@@ -581,13 +626,13 @@ while running:
             overlay.set_alpha(190)
             overlay.fill(BLACK)
 
-            screen.blit(overlay, (0, 0))
+            game_surface.blit(overlay, (0, 0))
 
             pause_title = winner_font.render(
                 "PAUSED", True, WHITE
             )
 
-            screen.blit(
+            game_surface.blit(
                 pause_title,
                 pause_title.get_rect(center=(400, 115))
             )
@@ -606,13 +651,13 @@ while running:
             overlay.set_alpha(190)
             overlay.fill(BLACK)
 
-            screen.blit(overlay, (0, 0))
+            game_surface.blit(overlay, (0, 0))
 
             winner_text = winner_font.render(
                 f"{winner} Wins!", True, WHITE
             )
 
-            screen.blit(
+            game_surface.blit(
                 winner_text,
                 winner_text.get_rect(center=(400, 135))
             )
@@ -625,10 +670,37 @@ while running:
                 "Or press R to restart", True, WHITE
             )
 
-            screen.blit(
+            game_surface.blit(
                 restart_text,
                 restart_text.get_rect(center=(400, 430))
             )
+
+    # Scale the game to fit the resized window.
+    window_width, window_height = screen.get_size()
+
+    scale_factor = min(
+        window_width / SCREEN_WIDTH,
+        window_height / SCREEN_HEIGHT
+    )
+
+    scaled_width = max(1, int(SCREEN_WIDTH * scale_factor))
+    scaled_height = max(1, int(SCREEN_HEIGHT * scale_factor))
+
+    scaled_surface = pygame.transform.scale(
+        game_surface,
+        (scaled_width, scaled_height)
+    )
+
+    # Keep the original game proportions with black space if needed.
+    screen.fill(BLACK)
+
+    screen.blit(
+        scaled_surface,
+        (
+            (window_width - scaled_width) // 2,
+            (window_height - scaled_height) // 2
+        )
+    )
 
     # Display everything drawn during this frame.
     pygame.display.flip()
@@ -638,4 +710,3 @@ while running:
 
 # Close Pygame
 pygame.quit()
-
